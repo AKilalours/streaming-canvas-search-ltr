@@ -53,7 +53,7 @@ uv run python scripts/real_traffic/run_real_traffic_eval.py \
 bash scripts/real_traffic/serve_tf_model.sh
 ```
 
-`--no-tf` runs IPS and SNIPS without TensorFlow. On the full data, predicting all items for every row is the slow step; use `--max-rows` to cap it.
+**At full size** the BTS arm has about 12M rows. The A/B test, IPS and SNIPS use every row but load only the item, slot, click and propensity columns. The TensorFlow model and DM/DR predict every item for every row, so they use a uniform random subsample of `--dr-rows` per arm (default 300,000), recorded in the report as `dm_dr_rows_per_arm`. `--no-tf` skips them entirely.
 
 ## Results
 

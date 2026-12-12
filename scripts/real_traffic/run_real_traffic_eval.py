@@ -48,14 +48,16 @@ from causal.real_traffic.policies import (  # noqa: E402
 )
 
 
-def _direction(name, log, target_dist, truth, q=None):
+def _direction(name, log, target_dist, truth, dr=None):
+    """IPS/SNIPS on every row of ``log``; DM/DR on ``dr = (sample_log, q_all, q_logged)``."""
     weights = est.importance_weights(target_dist, log.item_id, log.position, log.pscore)
     results = [est.ips(log.click, weights), est.snips(log.click, weights)]
-    if q is not None:
-        q_all, q_logged = q
-        results.append(est.direct_method(q_all, target_dist, log.position))
+    if dr is not None:
+        sub, q_all, q_logged = dr
+        w_sub = est.importance_weights(target_dist, sub.item_id, sub.position, sub.pscore)
+        results.append(est.direct_method(q_all, target_dist, sub.position))
         results.append(
-            est.doubly_robust(log.click, weights, q_all, q_logged, target_dist, log.position)
+            est.doubly_robust(sub.click, w_sub, q_all, q_logged, target_dist, sub.position)
         )
     rows = []
     for r in results:
@@ -72,6 +74,12 @@ def main() -> None:
     ap.add_argument("--campaign", default="all", choices=["all", "men", "women"])
     ap.add_argument("--max-rows", type=int, default=None, help="rows per arm (default: all)")
     ap.add_argument("--no-tf", action="store_true", help="skip the TensorFlow DM/DR estimators")
+    ap.add_argument(
+        "--dr-rows",
+        type=int,
+        default=300_000,
+        help="random rows per arm for the TensorFlow model and DM/DR (A/B, IPS, SNIPS use all)",
+    )
     ap.add_argument("--epochs", type=int, default=3)
     ap.add_argument("--n-sim", type=int, default=100_000, help="Monte Carlo draws for BTS")
     ap.add_argument("--export-model", default=None, help="SavedModel dir, e.g. models/obd_click/1")
@@ -79,8 +87,13 @@ def main() -> None:
     args = ap.parse_args()
 
     t0 = time.time()
-    random_log = load_bandit_log(args.data_root, "random", args.campaign, args.max_rows)
-    bts_log = load_bandit_log(args.data_root, "bts", args.campaign, args.max_rows)
+    # Light columns only: enough for the A/B test, IPS and SNIPS on every row.
+    random_log = load_bandit_log(
+        args.data_root, "random", args.campaign, args.max_rows, with_features=False
+    )
+    bts_log = load_bandit_log(
+        args.data_root, "bts", args.campaign, args.max_rows, with_features=False
+    )
     n_items, len_list = random_log.n_items, random_log.len_list
 
     # 1. Online A/B on the two real arms.
@@ -112,18 +125,34 @@ def main() -> None:
     # BTS arm's observed CTR. We report both targets.
     pi_bts_empirical = counts / np.maximum(counts.sum(axis=0, keepdims=True), 1)
 
-    q_random = q_bts = None
+    dr_random = dr_bts = None
     fold_metrics = {}
     model = None
+    dr_rows = {}
     if not args.no_tf:
         from causal.real_traffic.reward_model import cross_fit, export_saved_model
 
-        q_all, q_logged, m_r, model = cross_fit(random_log, epochs=args.epochs)
-        q_random = (q_all, q_logged)
-        fold_metrics["random_logs"] = [m.to_dict() for m in m_r]
-        q_all_b, q_logged_b, m_b, _ = cross_fit(bts_log, epochs=args.epochs)
-        q_bts = (q_all_b, q_logged_b)
-        fold_metrics["bts_logs"] = [m.to_dict() for m in m_b]
+        def dr_inputs(policy, n_full):
+            sample = None if args.max_rows or n_full <= args.dr_rows else args.dr_rows
+            sub = load_bandit_log(
+                args.data_root,
+                policy,
+                args.campaign,
+                args.max_rows,
+                with_features=True,
+                sample_rows=sample,
+                seed=11,
+            )
+            q_all, q_logged, folds, fitted = cross_fit(sub, epochs=args.epochs)
+            return (sub, q_all, q_logged), folds, fitted
+
+        dr_random, m_r, model = dr_inputs("random", random_log.n_rounds)
+        dr_bts, m_b, _ = dr_inputs("bts", bts_log.n_rounds)
+        fold_metrics = {
+            "random_logs": [m.to_dict() for m in m_r],
+            "bts_logs": [m.to_dict() for m in m_b],
+        }
+        dr_rows = {"random": dr_random[0].n_rounds, "bts": dr_bts[0].n_rounds}
         if args.export_model:
             export_saved_model(model, args.export_model)
 
@@ -132,6 +161,7 @@ def main() -> None:
         "data_root": str(args.data_root),
         "campaign": args.campaign,
         "rows_per_arm": {"random": random_log.n_rounds, "bts": bts_log.n_rounds},
+        "dm_dr_rows_per_arm": dr_rows,
         "is_sample": random_log.n_rounds <= 10_000,
         "online_ab_test": asdict(ab),
         "offline_vs_online": [
@@ -140,21 +170,21 @@ def main() -> None:
                 random_log,
                 pi_bts_empirical,
                 est.on_policy_ctr(bts_log.click),
-                q_random,
+                dr_random,
             ),
             _direction(
                 "estimate BTS (published production prior) from Random logs",
                 random_log,
                 pi_bts,
                 est.on_policy_ctr(bts_log.click),
-                q_random,
+                dr_random,
             ),
             _direction(
                 "estimate Random from BTS logs",
                 bts_log,
                 pi_random,
                 est.on_policy_ctr(random_log.click),
-                q_bts,
+                dr_bts,
             ),
         ],
         "reward_model_folds": fold_metrics,
@@ -164,6 +194,8 @@ def main() -> None:
             "error, so DM coverage is not a meaningful check.",
             "Results on the 10k-row sample are a pipeline check, not evidence: each arm has "
             "about 40 clicks.",
+            "A/B, IPS and SNIPS use every row; DM and DR use a uniform random subsample "
+            "(dm_dr_rows_per_arm) because they predict every item for every row.",
         ],
         "saved_model": args.export_model if (model is not None and args.export_model) else None,
         "runtime_seconds": round(time.time() - t0, 1),

@@ -81,12 +81,31 @@ class BanditLog:
         )
 
 
+def count_rows(root: str | Path, behavior_policy: str, campaign: str = "all") -> int:
+    """Data rows in a log CSV, counted without parsing it."""
+    path = Path(root) / behavior_policy / campaign / f"{campaign}.csv"
+    with open(path, "rb") as fh:
+        return sum(1 for _ in fh) - 1
+
+
 def load_bandit_log(
     root: str | Path,
     behavior_policy: str,
     campaign: str = "all",
     max_rows: int | None = None,
+    with_features: bool = True,
+    sample_rows: int | None = None,
+    seed: int = 0,
 ) -> BanditLog:
+    """Load one arm.
+
+    with_features=False reads only item, slot, click, propensity and timestamp.
+    That is all the A/B test and IPS/SNIPS need, and it keeps the full BTS arm
+    (about 12M rows) small in memory. user_cat and affinity are then empty.
+
+    sample_rows draws a uniform random subset of rows while reading (rows are
+    time-ordered, so taking the first N would bias toward the first days).
+    """
     if behavior_policy not in POLICIES:
         raise ValueError(f"behavior_policy must be one of {POLICIES}")
     if campaign not in CAMPAIGNS:
@@ -100,16 +119,34 @@ def load_bandit_log(
             "(see docs/evaluation/REAL_TRAFFIC_AB.md)."
         )
 
-    df = pd.read_csv(log_path, index_col=0, nrows=max_rows)
     items = pd.read_csv(item_path, index_col=0).sort_values("item_id")
-
+    n_items = len(items)
+    header = pd.read_csv(log_path, index_col=0, nrows=0).columns
     affinity_cols = sorted(
-        (c for c in df.columns if c.startswith("user-item_affinity_")),
+        (c for c in header if c.startswith("user-item_affinity_")),
         key=lambda c: int(c.rsplit("_", 1)[1]),
     )
-    n_items = len(items)
     if len(affinity_cols) != n_items:
         raise ValueError(f"expected {n_items} affinity columns, found {len(affinity_cols)}")
+
+    base_cols = ["timestamp", "item_id", "position", "click", "propensity_score"]
+    usecols = base_cols + (list(USER_FEATURES) + affinity_cols if with_features else [])
+    skiprows = None
+    if sample_rows is not None:
+        total = count_rows(root, behavior_policy, campaign)
+        if sample_rows < total:
+            rng = np.random.default_rng(seed)
+            keep = np.zeros(total, dtype=bool)
+            keep[rng.choice(total, size=sample_rows, replace=False)] = True
+            # A callable avoids building a Python set of ~12M row numbers (about 1 GB).
+            def skiprows(i: int, keep: np.ndarray = keep) -> bool:
+                return i > 0 and not keep[i - 1]  # line 0 is the header
+    df = pd.read_csv(
+        log_path,
+        usecols=lambda c: c in usecols,
+        nrows=max_rows,
+        skiprows=skiprows,
+    )
 
     position = df["position"].to_numpy(dtype=np.int64) - 1
     pscore = df["propensity_score"].to_numpy(dtype=np.float64)
@@ -117,6 +154,14 @@ def load_bandit_log(
     item_id = df["item_id"].to_numpy(dtype=np.int64)
     _validate(item_id, position, click, pscore, n_items)
 
+    n = len(df)
+    if with_features:
+        user_cat = df[list(USER_FEATURES)].astype(str).to_numpy(dtype=object)
+        affinity = df[affinity_cols].to_numpy(dtype=np.float32)
+    else:
+        user_cat = np.empty((n, 0), dtype=object)
+        # zero-memory placeholder that still reports n_items
+        affinity = np.broadcast_to(np.zeros((1, n_items), dtype=np.float32), (n, n_items))
     return BanditLog(
         policy=behavior_policy,
         campaign=campaign,
@@ -124,8 +169,8 @@ def load_bandit_log(
         position=position,
         click=click,
         pscore=pscore,
-        user_cat=df[list(USER_FEATURES)].astype(str).to_numpy(dtype=object),
-        affinity=df[affinity_cols].to_numpy(dtype=np.float32),
+        user_cat=user_cat,
+        affinity=affinity,
         item_feature_0=items["item_feature_0"].to_numpy(dtype=np.float32),
         timestamp=df["timestamp"].astype(str).to_numpy(),
     )
