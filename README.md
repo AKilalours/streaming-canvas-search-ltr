@@ -79,6 +79,19 @@ Open [Search](http://localhost:8000/demo) · [SQL explorer](http://localhost:800
 
 **nDCG@10 0.9491** · MovieLens, 150 test queries · **p99 165.32 ms** · local `/search`, concurrency 20. [Conditions and comparison limits](docs/evaluation/DEFINITIVE_NUMBERS.md).
 
+## Real-traffic experiment check
+
+```mermaid
+flowchart LR
+    L[Real online A/B logs<br/>Random vs Thompson Sampling] --> A[A/B readout]
+    L --> O[Offline estimate<br/>IPS · SNIPS · DR]
+    K[Keras click model] --> O
+    O --> C{Matches online CTR?}
+    K --> S[TF Serving]
+```
+
+Simulated users can't validate a simulator, so the causal tooling also runs on a public log from a **real online A/B test** (Open Bandit Dataset, ZOZOTOWN). [How it works and current results](docs/evaluation/REAL_TRAFFIC_AB.md) · [Code](src/causal/real_traffic)
+
 [Retrieval + ranking](src/retrieval) · [Personalization](src/exploration) · [Evaluation reports](reports) · [Scripts index](scripts/README.md)
 
 <sub>The learner is a contextual bandit. Validated long-term watch outcomes and a complete online propensity-safe OPE loop are not established.</sub>

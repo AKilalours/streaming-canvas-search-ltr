@@ -30,6 +30,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Real-traffic OPE: TensorFlow click model + SavedModel export (src/causal/real_traffic)
+realtraffic = [
+  "tensorflow>=2.16,<2.21",
+]
 dev = [
   "pytest>=8.0",
   "httpx>=0.27",

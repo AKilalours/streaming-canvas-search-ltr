@@ -21,7 +21,7 @@
 **Intended users**: Search and recommendation engineers evaluating LTR architectures.
 
 **Out-of-scope uses**:
-- Production deployment without online A/B validation
+- Production deployment without online A/B validation on StreamLens traffic (offline-vs-online OPE is validated on a public real-traffic A/B log, see [REAL_TRAFFIC_AB.md](../evaluation/REAL_TRAFFIC_AB.md))
 - Domains other than entertainment content discovery
 - Languages without sufficient training representation
 - Real-time personalization without user history

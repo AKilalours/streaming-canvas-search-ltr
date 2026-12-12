@@ -1,0 +1,272 @@
+{
+  "dataset": "Open Bandit Dataset (ZOZOTOWN), real online A/B test logs",
+  "data_root": "<obp package>/dataset/obd (free 10k-row sample)",
+  "campaign": "all",
+  "rows_per_arm": {
+    "random": 10000,
+    "bts": 10000
+  },
+  "is_sample": true,
+  "online_ab_test": {
+    "metric": "ctr",
+    "control_rate": 0.0038,
+    "treatment_rate": 0.0042,
+    "absolute_lift": 0.00039999999999999975,
+    "relative_lift_pct": 10.526315789473678,
+    "z_statistic": 0.4481107149482206,
+    "p_value": 0.6540732954198343,
+    "ci_lower": -0.0013495266950402656,
+    "ci_upper": 0.002149526695040265,
+    "significant": false,
+    "mde_absolute": 0.0024377204584267874,
+    "n_control": 10000,
+    "n_treatment": 10000,
+    "clicks_control": 38,
+    "clicks_treatment": 42,
+    "recommendation": "Underpowered: observed lift 0.00040 is below the MDE 0.00244."
+  },
+  "offline_vs_online": [
+    {
+      "name": "estimate BTS (time-averaged live policy) from Random logs",
+      "online_ground_truth": {
+        "estimator": "on_policy",
+        "value": 0.0042,
+        "ci_lower": 0.0029324050130120688,
+        "ci_upper": 0.005467594986987931,
+        "standard_error": 0.0006467440202914739,
+        "n_rounds": 10000,
+        "effective_sample_size": null,
+        "max_weight": null
+      },
+      "estimates": [
+        {
+          "estimator": "ips",
+          "value": 0.005035366932711512,
+          "ci_lower": 0.002520579774168584,
+          "ci_upper": 0.00755015409125444,
+          "standard_error": 0.001283078249589915,
+          "n_rounds": 10000,
+          "effective_sample_size": 2638.8734492267363,
+          "max_weight": 9.62315345191438,
+          "relative_error_vs_online": 0.1988968887408362,
+          "ci_covers_online_ctr": true
+        },
+        {
+          "estimator": "snips",
+          "value": 0.005253072196421469,
+          "ci_lower": 0.002633686573303337,
+          "ci_upper": 0.0078724578195396,
+          "standard_error": 0.0013364457937898406,
+          "n_rounds": 10000,
+          "effective_sample_size": 2638.8734492267363,
+          "max_weight": 9.62315345191438,
+          "relative_error_vs_online": 0.250731475338445,
+          "ci_covers_online_ctr": true
+        },
+        {
+          "estimator": "dm",
+          "value": 0.003601008445556347,
+          "ci_lower": 0.0035969915547316563,
+          "ci_upper": 0.003605025336381038,
+          "standard_error": 2.049471753754438e-06,
+          "n_rounds": 10000,
+          "effective_sample_size": null,
+          "max_weight": null,
+          "relative_error_vs_online": 0.14261703677229823,
+          "ci_covers_online_ctr": false
+        },
+        {
+          "estimator": "dr",
+          "value": 0.005187419404899828,
+          "ci_lower": 0.0026761294783247598,
+          "ci_upper": 0.007698709331474896,
+          "standard_error": 0.0012812939147779257,
+          "n_rounds": 10000,
+          "effective_sample_size": 2638.8734492267363,
+          "max_weight": 9.62315345191438,
+          "relative_error_vs_online": 0.23509985830948285,
+          "ci_covers_online_ctr": true
+        }
+      ]
+    },
+    {
+      "name": "estimate BTS (published production prior) from Random logs",
+      "online_ground_truth": {
+        "estimator": "on_policy",
+        "value": 0.0042,
+        "ci_lower": 0.0029324050130120688,
+        "ci_upper": 0.005467594986987931,
+        "standard_error": 0.0006467440202914739,
+        "n_rounds": 10000,
+        "effective_sample_size": null,
+        "max_weight": null
+      },
+      "estimates": [
+        {
+          "estimator": "ips",
+          "value": 0.004552639999999999,
+          "ci_lower": 0.0004441894965885561,
+          "ci_upper": 0.008661090503411443,
+          "standard_error": 0.0020961867339493873,
+          "n_rounds": 10000,
+          "effective_sample_size": 1640.7859565534907,
+          "max_weight": 19.6592,
+          "relative_error_vs_online": 0.08396190476190465,
+          "ci_covers_online_ctr": true
+        },
+        {
+          "estimator": "snips",
+          "value": 0.004776041439805118,
+          "ci_lower": 0.0004793891346343412,
+          "ci_upper": 0.009072693744975893,
+          "standard_error": 0.002192209825824465,
+          "n_rounds": 10000,
+          "effective_sample_size": 1640.7859565534907,
+          "max_weight": 19.6592,
+          "relative_error_vs_online": 0.13715272376312332,
+          "ci_covers_online_ctr": true
+        },
+        {
+          "estimator": "dm",
+          "value": 0.003580464753647027,
+          "ci_lower": 0.0035761030517576647,
+          "ci_upper": 0.003584826455536389,
+          "standard_error": 2.2253989990463147e-06,
+          "n_rounds": 10000,
+          "effective_sample_size": null,
+          "max_weight": null,
+          "relative_error_vs_online": 0.14750839198880306,
+          "ci_covers_online_ctr": false
+        },
+        {
+          "estimator": "dr",
+          "value": 0.004721826474717287,
+          "ci_lower": 0.0006243696991179177,
+          "ci_upper": 0.008819283250316657,
+          "standard_error": 0.0020905775860779003,
+          "n_rounds": 10000,
+          "effective_sample_size": 1640.7859565534907,
+          "max_weight": 19.6592,
+          "relative_error_vs_online": 0.12424439874221134,
+          "ci_covers_online_ctr": true
+        }
+      ]
+    },
+    {
+      "name": "estimate Random from BTS logs",
+      "online_ground_truth": {
+        "estimator": "on_policy",
+        "value": 0.0038,
+        "ci_lower": 0.0025940345276092088,
+        "ci_upper": 0.005005965472390791,
+        "standard_error": 0.0006152998126002789,
+        "n_rounds": 10000,
+        "effective_sample_size": null,
+        "max_weight": null
+      },
+      "estimates": [
+        {
+          "estimator": "ips",
+          "value": 0.0023596395168460067,
+          "ci_lower": 0.0006524676252928326,
+          "ci_upper": 0.004066811408399181,
+          "standard_error": 0.0008710220723539454,
+          "n_rounds": 10000,
+          "effective_sample_size": 340.3783411325946,
+          "max_weight": 277.77777777777777,
+          "relative_error_vs_online": 0.3790422324089456,
+          "ci_covers_online_ctr": true
+        },
+        {
+          "estimator": "snips",
+          "value": 0.0023337138931617337,
+          "ci_lower": 0.0006304835697873972,
+          "ci_upper": 0.00403694421653607,
+          "standard_error": 0.0008690110312277164,
+          "n_rounds": 10000,
+          "effective_sample_size": 340.3783411325946,
+          "max_weight": 277.77777777777777,
+          "relative_error_vs_online": 0.3858647649574385,
+          "ci_covers_online_ctr": true
+        },
+        {
+          "estimator": "dm",
+          "value": 0.003959897997251246,
+          "ci_lower": 0.003935859090382583,
+          "ci_upper": 0.00398393690411991,
+          "standard_error": 1.2264973774150578e-05,
+          "n_rounds": 10000,
+          "effective_sample_size": null,
+          "max_weight": null,
+          "relative_error_vs_online": 0.042078420329275376,
+          "ci_covers_online_ctr": false
+        },
+        {
+          "estimator": "dr",
+          "value": 0.0024234960953051013,
+          "ci_lower": 0.0006762061595094898,
+          "ci_upper": 0.004170786031100713,
+          "standard_error": 0.0008914908383919356,
+          "n_rounds": 10000,
+          "effective_sample_size": 340.3783411325946,
+          "max_weight": 277.77777777777777,
+          "relative_error_vs_online": 0.3622378696565523,
+          "ci_covers_online_ctr": true
+        }
+      ]
+    }
+  ],
+  "reward_model_folds": {
+    "random_logs": [
+      {
+        "fold": 0,
+        "n_train": 4926,
+        "n_eval": 5074,
+        "eval_ctr": 0.004138746551044541,
+        "mean_prediction": 0.0034462889141297047,
+        "log_loss": 0.026874760168915178,
+        "baseline_log_loss": 0.026905577533356755,
+        "auc": 0.49535872136307524
+      },
+      {
+        "fold": 1,
+        "n_train": 5074,
+        "n_eval": 4926,
+        "eval_ctr": 0.003451075923670321,
+        "mean_prediction": 0.003760843460468505,
+        "log_loss": 0.02295752371201196,
+        "baseline_log_loss": 0.023070326026202913,
+        "auc": 0.5440068062262591
+      }
+    ],
+    "bts_logs": [
+      {
+        "fold": 0,
+        "n_train": 4926,
+        "n_eval": 5074,
+        "eval_ctr": 0.005715411903823414,
+        "mean_prediction": 0.002690629580936985,
+        "log_loss": 0.036424515176251365,
+        "baseline_log_loss": 0.03656174823956583,
+        "auc": 0.5699839376644681
+      },
+      {
+        "fold": 1,
+        "n_train": 5074,
+        "n_eval": 4926,
+        "eval_ctr": 0.002639058059277304,
+        "mean_prediction": 0.005250910228122838,
+        "log_loss": 0.01909496761946668,
+        "baseline_log_loss": 0.019346330785325414,
+        "auc": 0.48628442593433435
+      }
+    ]
+  },
+  "bts_prior_vs_logged_pscore_correlation": 0.42538385098250076,
+  "notes": [
+    "DM confidence intervals reflect only sampling over contexts, not reward-model error, so DM coverage is not a meaningful check.",
+    "Results on the 10k-row sample are a pipeline check, not evidence: each arm has about 40 clicks."
+  ],
+  "saved_model": null,
+  "runtime_seconds": 14.5
+}
