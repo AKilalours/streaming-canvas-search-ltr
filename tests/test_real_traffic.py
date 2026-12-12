@@ -193,3 +193,64 @@ def test_coverage_and_relative_error_helpers():
 def test_snips_rejects_a_target_with_no_support():
     with pytest.raises(ValueError):
         est.snips(np.ones(3), np.zeros(3))
+
+
+# ── Full-dataset scaling ─────────────────────────────────────────────────────
+
+
+def test_light_load_skips_feature_columns_but_keeps_clicks(tmp_path):
+    write_obd_fixture(tmp_path, n_items=5, n_rows=500)
+    full = load_bandit_log(tmp_path, "bts")
+    light = load_bandit_log(tmp_path, "bts", with_features=False)
+    assert light.n_rounds == full.n_rounds
+    assert light.n_items == full.n_items == 5
+    assert light.user_cat.shape == (500, 0)
+    np.testing.assert_array_equal(light.click, full.click)
+    np.testing.assert_array_equal(light.pscore, full.pscore)
+
+
+def test_sample_rows_is_a_uniform_subset_not_the_first_rows(tmp_path):
+    from causal.real_traffic.data import count_rows
+
+    write_obd_fixture(tmp_path, n_rows=2000)
+    assert count_rows(tmp_path, "random") == 2000
+    full = load_bandit_log(tmp_path, "random")
+    sub = load_bandit_log(tmp_path, "random", sample_rows=200, seed=3)
+    assert sub.n_rounds == 200
+    # rows come from across the whole log, in their original order
+    assert set(sub.timestamp) <= set(full.timestamp)
+    assert sub.timestamp[-1] > full.timestamp[200]
+    assert list(sub.timestamp) == sorted(sub.timestamp)
+
+
+def test_eval_script_runs_end_to_end_without_tensorflow(tmp_path):
+    import json
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    write_obd_fixture(tmp_path / "obd", n_items=80, n_rows=1500)
+    out = tmp_path / "report.json"
+    script = Path(__file__).resolve().parents[1] / "scripts/real_traffic/run_real_traffic_eval.py"
+    subprocess.run(
+        [
+            sys.executable,
+            str(script),
+            "--data-root",
+            str(tmp_path / "obd"),
+            "--no-tf",
+            "--n-sim",
+            "2000",
+            "--out",
+            str(out),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    report = json.loads(out.read_text())
+    assert report["rows_per_arm"] == {"random": 1500, "bts": 1500}
+    assert len(report["offline_vs_online"]) == 3
+    assert {e["estimator"] for e in report["offline_vs_online"][0]["estimates"]} == {
+        "ips",
+        "snips",
+    }
