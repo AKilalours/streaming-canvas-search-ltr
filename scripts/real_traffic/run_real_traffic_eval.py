@@ -1,0 +1,198 @@
+"""Real-traffic A/B readout and offline-vs-online OPE validation.
+
+Uses the Open Bandit Dataset: two logs from one online A/B test on ZOZOTOWN,
+a uniform Random arm and a Bernoulli Thompson Sampling (BTS) arm.
+
+What it reports
+---------------
+1. Online A/B: two-proportion z-test of BTS CTR vs Random CTR.
+2. Offline vs online: estimate BTS CTR using only the Random logs
+   (IPS, SNIPS, and with TensorFlow: DM and DR), then compare each estimate
+   with the BTS arm's observed online CTR. The reverse direction (estimate
+   Random from BTS logs) runs too.
+3. Reward model quality per cross-fitting fold (AUC, log loss vs a constant).
+4. Optionally exports the Keras click model as a TensorFlow SavedModel.
+
+Usage
+-----
+    # free 10k-row sample shipped with `pip install obp` (pipeline check only)
+    uv run python scripts/real_traffic/run_real_traffic_eval.py \\
+        --data-root "$(python -c 'import obp,os;print(os.path.dirname(obp.__file__))')/dataset/obd"
+
+    # full dataset downloaded from ZOZO Research (headline numbers)
+    uv run python scripts/real_traffic/run_real_traffic_eval.py \\
+        --data-root ~/data/open_bandit_dataset --export-model models/obd_click/1
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from dataclasses import asdict
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+
+from causal.ab_stats import two_proportion_ztest  # noqa: E402
+from causal.real_traffic import estimators as est  # noqa: E402
+from causal.real_traffic.data import load_bandit_log  # noqa: E402
+from causal.real_traffic.policies import (  # noqa: E402
+    bernoulli_ts_action_dist,
+    load_zozotown_bts_prior,
+    uniform_random_action_dist,
+)
+
+
+def _direction(name, log, target_dist, truth, q=None):
+    weights = est.importance_weights(target_dist, log.item_id, log.position, log.pscore)
+    results = [est.ips(log.click, weights), est.snips(log.click, weights)]
+    if q is not None:
+        q_all, q_logged = q
+        results.append(est.direct_method(q_all, target_dist, log.position))
+        results.append(
+            est.doubly_robust(log.click, weights, q_all, q_logged, target_dist, log.position)
+        )
+    rows = []
+    for r in results:
+        d = r.to_dict()
+        d["relative_error_vs_online"] = est.relative_error(r, truth)
+        d["ci_covers_online_ctr"] = est.covers(r, truth)
+        rows.append(d)
+    return {"name": name, "online_ground_truth": truth.to_dict(), "estimates": rows}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--data-root", required=True)
+    ap.add_argument("--campaign", default="all", choices=["all", "men", "women"])
+    ap.add_argument("--max-rows", type=int, default=None, help="rows per arm (default: all)")
+    ap.add_argument("--no-tf", action="store_true", help="skip the TensorFlow DM/DR estimators")
+    ap.add_argument("--epochs", type=int, default=3)
+    ap.add_argument("--n-sim", type=int, default=100_000, help="Monte Carlo draws for BTS")
+    ap.add_argument("--export-model", default=None, help="SavedModel dir, e.g. models/obd_click/1")
+    ap.add_argument("--out", default="reports/real_traffic/latest.json")
+    args = ap.parse_args()
+
+    t0 = time.time()
+    random_log = load_bandit_log(args.data_root, "random", args.campaign, args.max_rows)
+    bts_log = load_bandit_log(args.data_root, "bts", args.campaign, args.max_rows)
+    n_items, len_list = random_log.n_items, random_log.len_list
+
+    # 1. Online A/B on the two real arms.
+    ab = two_proportion_ztest(
+        int(random_log.click.sum()),
+        random_log.n_rounds,
+        int(bts_log.click.sum()),
+        bts_log.n_rounds,
+        metric_name="ctr",
+    )
+
+    # 2. Target policies.
+    alpha, beta = load_zozotown_bts_prior(args.campaign)
+    pi_bts = bernoulli_ts_action_dist(alpha, beta, len_list=len_list, n_sim=args.n_sim)
+    pi_random = uniform_random_action_dist(n_items, len_list)
+
+    # Sanity check: BTS distribution from the published prior vs the
+    # propensities the platform actually logged in the BTS arm.
+    logged_mean = np.zeros((n_items, len_list))
+    counts = np.zeros((n_items, len_list))
+    np.add.at(logged_mean, (bts_log.item_id, bts_log.position), bts_log.pscore)
+    np.add.at(counts, (bts_log.item_id, bts_log.position), 1)
+    seen = counts > 0
+    corr = float(np.corrcoef(pi_bts[seen], logged_mean[seen] / counts[seen])[0, 1])
+    # The live BTS arm kept updating its posterior during the week, so its
+    # time-averaged policy differs from the published prior. The empirical
+    # slot-wise frequency of each item in the BTS log is an unbiased estimate
+    # of that time-averaged policy, so it is the target whose value equals the
+    # BTS arm's observed CTR. We report both targets.
+    pi_bts_empirical = counts / np.maximum(counts.sum(axis=0, keepdims=True), 1)
+
+    q_random = q_bts = None
+    fold_metrics = {}
+    model = None
+    if not args.no_tf:
+        from causal.real_traffic.reward_model import cross_fit, export_saved_model
+
+        q_all, q_logged, m_r, model = cross_fit(random_log, epochs=args.epochs)
+        q_random = (q_all, q_logged)
+        fold_metrics["random_logs"] = [m.to_dict() for m in m_r]
+        q_all_b, q_logged_b, m_b, _ = cross_fit(bts_log, epochs=args.epochs)
+        q_bts = (q_all_b, q_logged_b)
+        fold_metrics["bts_logs"] = [m.to_dict() for m in m_b]
+        if args.export_model:
+            export_saved_model(model, args.export_model)
+
+    report = {
+        "dataset": "Open Bandit Dataset (ZOZOTOWN), real online A/B test logs",
+        "data_root": str(args.data_root),
+        "campaign": args.campaign,
+        "rows_per_arm": {"random": random_log.n_rounds, "bts": bts_log.n_rounds},
+        "is_sample": random_log.n_rounds <= 10_000,
+        "online_ab_test": asdict(ab),
+        "offline_vs_online": [
+            _direction(
+                "estimate BTS (time-averaged live policy) from Random logs",
+                random_log,
+                pi_bts_empirical,
+                est.on_policy_ctr(bts_log.click),
+                q_random,
+            ),
+            _direction(
+                "estimate BTS (published production prior) from Random logs",
+                random_log,
+                pi_bts,
+                est.on_policy_ctr(bts_log.click),
+                q_random,
+            ),
+            _direction(
+                "estimate Random from BTS logs",
+                bts_log,
+                pi_random,
+                est.on_policy_ctr(random_log.click),
+                q_bts,
+            ),
+        ],
+        "reward_model_folds": fold_metrics,
+        "bts_prior_vs_logged_pscore_correlation": corr,
+        "notes": [
+            "DM confidence intervals reflect only sampling over contexts, not reward-model "
+            "error, so DM coverage is not a meaningful check.",
+            "Results on the 10k-row sample are a pipeline check, not evidence: each arm has "
+            "about 40 clicks.",
+        ],
+        "saved_model": args.export_model if (model is not None and args.export_model) else None,
+        "runtime_seconds": round(time.time() - t0, 1),
+    }
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, indent=2, default=float))
+    _print_summary(report)
+    print(f"\nwrote {out}")
+
+
+def _print_summary(r: dict) -> None:
+    ab = r["online_ab_test"]
+    print(f"Online A/B (rows/arm: {r['rows_per_arm']})")
+    print(
+        f"  Random CTR {ab['control_rate']:.5f}  BTS CTR {ab['treatment_rate']:.5f}  "
+        f"lift {ab['relative_lift_pct']:+.1f}%  p={ab['p_value']:.3g}  -> {ab['recommendation']}"
+    )
+    for d in r["offline_vs_online"]:
+        truth = d["online_ground_truth"]["value"]
+        print(f"\n{d['name']}  (online truth {truth:.5f})")
+        for e in d["estimates"]:
+            print(
+                f"  {e['estimator']:>5}: {e['value']:.5f} "
+                f"[{e['ci_lower']:.5f}, {e['ci_upper']:.5f}]  "
+                f"rel.err {e['relative_error_vs_online'] * 100:5.1f}%  "
+                f"covers truth: {e['ci_covers_online_ctr']}"
+            )
+
+
+if __name__ == "__main__":
+    main()

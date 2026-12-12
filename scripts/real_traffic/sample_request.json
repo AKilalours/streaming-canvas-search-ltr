@@ -1,0 +1,12 @@
+{
+  "inputs": {
+    "item_id": [3, 10],
+    "position": [0, 2],
+    "affinity": [0.1, -0.2],
+    "item_feature_0": [-0.5, 0.3],
+    "user_feature_0": ["81ce123cbb5bd8ce818f60fb3586bba5", "unseen-value"],
+    "user_feature_1": ["unseen-value", "unseen-value"],
+    "user_feature_2": ["unseen-value", "unseen-value"],
+    "user_feature_3": ["unseen-value", "unseen-value"]
+  }
+}

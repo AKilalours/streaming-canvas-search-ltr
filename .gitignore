@@ -24,6 +24,8 @@ reports/**
 !reports/opensearch/metrics.json
 !reports/opensearch/lexical_ablation.json
 !reports/pipeline_evidence/**
+!reports/real_traffic/sample_run.json
+!reports/real_traffic/full_run.json
 metaflow_card_cache/
 deliverables/
 
@@ -71,3 +73,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+
+# Exported TensorFlow SavedModels (regenerate with scripts/real_traffic/run_real_traffic_eval.py)
+models/obd_click/

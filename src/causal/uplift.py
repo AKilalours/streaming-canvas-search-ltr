@@ -263,7 +263,10 @@ class OffPolicyEvaluator:
             estimated_reward=round(estimate, 4),
             variance=round(variance, 6),
             n_samples=n,
-            passed=(lift >= self.min_lift and ess >= self.min_effective_sample_size),
+            # Tolerance: summing equal float weights can land 1 ulp below the
+            # exact value (0.05 * 10 -> 0.49999999999999994), turning a zero lift
+            # into -1e-17 and failing a min_lift=0 gate.
+            passed=(lift >= self.min_lift - 1e-12 and ess >= self.min_effective_sample_size),
             baseline_reward=round(baseline_reward, 4),
             relative_lift=round(lift, 4),
             effective_sample_size=round(ess, 2),

@@ -104,7 +104,7 @@ in `src/pipelines/promotion_gates.py`; three Airflow runs in `reports/pipeline_e
 
 These are real limitations, not excuses:
 
-**Online A/B testing**: The causal evaluation infrastructure is complete — IPW estimator, doubly-robust OPE, propensity logging, policy comparison. But all numbers come from synthetic simulation (200 users, 14-day horizon). Real causal claims require real traffic.
+**Online A/B testing**: StreamLens has no live users, so its own A/B numbers come from synthetic simulation (200 users, 14-day horizon). To test the causal tooling on real traffic, `src/causal/real_traffic/` runs on the Open Bandit Dataset, logs from a real online A/B test on ZOZOTOWN (Random vs Bernoulli Thompson Sampling). It reads out that A/B test and checks offline estimates (IPS, SNIPS, and doubly robust with a TensorFlow click model) against the observed online CTR. That is real traffic from another platform, not StreamLens traffic. See [REAL_TRAFFIC_AB.md](../evaluation/REAL_TRAFFIC_AB.md).
 
 **Production Kubernetes**: Airflow shown locally. Production deployment would use Argo Workflows on EKS with shared persistent volumes between training and serving containers.
 
