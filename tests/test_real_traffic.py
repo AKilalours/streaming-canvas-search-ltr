@@ -54,6 +54,13 @@ def test_two_proportion_matches_hand_computation():
     assert r.relative_lift_pct == pytest.approx(30.0)
 
 
+def test_two_proportion_p_value_stays_positive_for_huge_samples():
+    # Full Open Bandit Dataset scale: rounding used to turn this p-value into 0.0
+    r = two_proportion_ztest(4_769, 1_374_327, 61_168, 12_357_200)
+    assert r.significant
+    assert 0.0 < r.p_value < 1e-10
+
+
 def test_two_proportion_flags_underpowered_tiny_samples():
     r = two_proportion_ztest(38, 10_000, 42, 10_000)
     assert not r.significant
