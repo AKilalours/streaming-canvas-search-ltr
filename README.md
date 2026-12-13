@@ -90,7 +90,9 @@ flowchart LR
     K --> S[TF Serving]
 ```
 
-Simulated users can't validate a simulator, so the causal tooling also runs on a public log from a **real online A/B test** (Open Bandit Dataset, ZOZOTOWN). [How it works and current results](docs/evaluation/REAL_TRAFFIC_AB.md) · [Code](src/causal/real_traffic)
+**13.7M real impressions** · online lift **+42.8%** · offline estimate within **1.7%** of the online CTR
+
+Simulated users can't validate a simulator, so the causal tooling also runs on a public log from a **real online A/B test** (Open Bandit Dataset, ZOZOTOWN). [Results](docs/evaluation/REAL_TRAFFIC_AB.md) · [Code](src/causal/real_traffic)
 
 [Retrieval + ranking](src/retrieval) · [Personalization](src/exploration) · [Evaluation reports](reports) · [Scripts index](scripts/README.md)
 

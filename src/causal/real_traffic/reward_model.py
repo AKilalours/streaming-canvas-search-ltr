@@ -162,7 +162,8 @@ def fit_reward_model(
         batch_size=batch_size,
         shuffle_seed=seed,
     )
-    model.fit(data, epochs=epochs, verbose=verbose)
+    # shuffle=False: the dataset is already shuffled each epoch in as_dataset.
+    model.fit(data, epochs=epochs, shuffle=False, verbose=verbose)
     return model
 
 
