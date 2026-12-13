@@ -154,12 +154,18 @@ def predict_logged(model, log: BanditLog, batch_size: int = 65536) -> np.ndarray
 
 
 def predict_all_items(
-    model, log: BanditLog, row_chunk: int = 20_000, batch_size: int = 65536
+    model,
+    log: BanditLog,
+    row_chunk: int = 20_000,
+    batch_size: int = 65536,
+    progress=None,
 ) -> np.ndarray:
     """(n, n_items): predicted CTR of every item if shown in the logged slot."""
     n, m = log.n_rounds, log.n_items
     out = np.empty((n, m), dtype=np.float64)
     for start in range(0, n, row_chunk):
+        if progress is not None:
+            progress(f"    scoring rows {start:,}-{min(start + row_chunk, n):,} of {n:,}")
         rows = np.arange(start, min(start + row_chunk, n))
         r = np.repeat(rows, m)
         items = np.tile(np.arange(m), len(rows))
@@ -193,6 +199,7 @@ def cross_fit(
     n_folds: int = 2,
     epochs: int = 3,
     seed: int = 7,
+    progress=None,
 ) -> tuple[np.ndarray, np.ndarray, list[FoldMetrics], object]:
     """Out-of-fold q predictions. Returns (q_all, q_logged, fold metrics, last model)."""
     rng = np.random.default_rng(seed)
@@ -205,8 +212,10 @@ def cross_fit(
         train_idx = np.flatnonzero(fold_of != k)
         eval_idx = np.flatnonzero(fold_of == k)
         train, held = log.subset(train_idx), log.subset(eval_idx)
+        if progress is not None:
+            progress(f"  fold {k + 1}/{n_folds}: training on {train.n_rounds:,} rows")
         model = fit_reward_model(train, epochs=epochs, seed=seed + k)
-        q_all[eval_idx] = predict_all_items(model, held)
+        q_all[eval_idx] = predict_all_items(model, held, progress=progress)
         q_logged[eval_idx] = q_all[eval_idx, held.item_id]
         y = held.click
         base = np.full_like(y, train.click.mean())
