@@ -18,3 +18,8 @@ policies        action distributions of the evaluated policies
 estimators      vectorized IPS / SNIPS / DM / DR with confidence intervals
 reward_model    TensorFlow (Keras) click model used by DM and DR (optional dep)
 """
+
+from causal.real_traffic._tf_first import load_tensorflow_first
+
+# Must run before data.py imports pandas; see _tf_first.py.
+load_tensorflow_first()

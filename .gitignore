@@ -26,6 +26,7 @@ reports/**
 !reports/pipeline_evidence/**
 !reports/real_traffic/sample_run.json
 !reports/real_traffic/full_run.json
+!reports/real_traffic/full_run_no_tf.json
 metaflow_card_cache/
 deliverables/
 

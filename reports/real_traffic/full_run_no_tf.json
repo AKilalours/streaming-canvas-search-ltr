@@ -1,0 +1,157 @@
+{
+  "dataset": "Open Bandit Dataset (ZOZOTOWN), real online A/B test logs",
+  "data_root": "/Users/akilalourdes/data/open_bandit_dataset",
+  "campaign": "all",
+  "rows_per_arm": {
+    "random": 1374327,
+    "bts": 12357200
+  },
+  "dm_dr_rows_per_arm": {},
+  "is_sample": false,
+  "online_ab_test": {
+    "metric": "ctr",
+    "control_rate": 0.0034693344451502445,
+    "treatment_rate": 0.004953225649823585,
+    "absolute_lift": 0.0014838912046733405,
+    "relative_lift_pct": 42.7716390026237,
+    "z_statistic": 23.864920451817774,
+    "p_value": 7.08910063588399e-126,
+    "ci_lower": 0.0013780807063753816,
+    "ci_upper": 0.0015897017029712994,
+    "significant": true,
+    "mde_absolute": 0.00014812439700613683,
+    "n_control": 1374327,
+    "n_treatment": 12357200,
+    "clicks_control": 4768,
+    "clicks_treatment": 61208,
+    "recommendation": "Significant lift of 42.8% (p=7.1e-126)."
+  },
+  "offline_vs_online": [
+    {
+      "name": "estimate BTS (time-averaged live policy) from Random logs",
+      "online_ground_truth": {
+        "estimator": "on_policy",
+        "value": 0.004953225649823585,
+        "ci_lower": 0.004914082670769744,
+        "ci_upper": 0.004992368628877426,
+        "standard_error": 1.9971274657389465e-05,
+        "n_rounds": 12357200,
+        "effective_sample_size": null,
+        "max_weight": null
+      },
+      "estimates": [
+        {
+          "estimator": "ips",
+          "value": 0.00503684446711766,
+          "ci_lower": 0.004799547546637466,
+          "ci_upper": 0.005274141387597854,
+          "standard_error": 0.00012107208211577448,
+          "n_rounds": 1374327,
+          "effective_sample_size": 367932.9587894678,
+          "max_weight": 9.641884271794131,
+          "relative_error_vs_online": 0.016881689469780806,
+          "ci_covers_online_ctr": true
+        },
+        {
+          "estimator": "snips",
+          "value": 0.005030268465837179,
+          "ci_lower": 0.004793768859261769,
+          "ci_upper": 0.005266768072412589,
+          "standard_error": 0.00012066528183216067,
+          "n_rounds": 1374327,
+          "effective_sample_size": 367932.9587894678,
+          "max_weight": 9.641884271794131,
+          "relative_error_vs_online": 0.015554069501424335,
+          "ci_covers_online_ctr": true
+        }
+      ]
+    },
+    {
+      "name": "estimate BTS (published production prior) from Random logs",
+      "online_ground_truth": {
+        "estimator": "on_policy",
+        "value": 0.004953225649823585,
+        "ci_lower": 0.004914082670769744,
+        "ci_upper": 0.004992368628877426,
+        "standard_error": 1.9971274657389465e-05,
+        "n_rounds": 12357200,
+        "effective_sample_size": null,
+        "max_weight": null
+      },
+      "estimates": [
+        {
+          "estimator": "ips",
+          "value": 0.004691295157557117,
+          "ci_lower": 0.004390757198137243,
+          "ci_upper": 0.004991833116976992,
+          "standard_error": 0.00015333851121269562,
+          "n_rounds": 1374327,
+          "effective_sample_size": 222069.72703668804,
+          "max_weight": 19.6592,
+          "relative_error_vs_online": 0.05288079138405427,
+          "ci_covers_online_ctr": true
+        },
+        {
+          "estimator": "snips",
+          "value": 0.004690504648137594,
+          "ci_lower": 0.004390692888933616,
+          "ci_upper": 0.004990316407341572,
+          "standard_error": 0.00015296799409012372,
+          "n_rounds": 1374327,
+          "effective_sample_size": 222069.72703668804,
+          "max_weight": 19.6592,
+          "relative_error_vs_online": 0.053040386257256086,
+          "ci_covers_online_ctr": true
+        }
+      ]
+    },
+    {
+      "name": "estimate Random from BTS logs",
+      "online_ground_truth": {
+        "estimator": "on_policy",
+        "value": 0.0034693344451502445,
+        "ci_lower": 0.003371030346067717,
+        "ci_upper": 0.003567638544232772,
+        "standard_error": 5.0156074222759915e-05,
+        "n_rounds": 1374327,
+        "effective_sample_size": null,
+        "max_weight": null
+      },
+      "estimates": [
+        {
+          "estimator": "ips",
+          "value": 0.0034337571158817148,
+          "ci_lower": 0.003266704551136307,
+          "ci_upper": 0.0036008096806271223,
+          "standard_error": 8.523246654688386e-05,
+          "n_rounds": 12357200,
+          "effective_sample_size": 19909.59557403613,
+          "max_weight": 12500.000000000002,
+          "relative_error_vs_online": 0.010254799538932602,
+          "ci_covers_online_ctr": true
+        },
+        {
+          "estimator": "snips",
+          "value": 0.003297371805859411,
+          "ci_lower": 0.0031310431497442136,
+          "ci_upper": 0.003463700461974609,
+          "standard_error": 8.486311862216707e-05,
+          "n_rounds": 12357200,
+          "effective_sample_size": 19909.59557403613,
+          "max_weight": 12500.000000000002,
+          "relative_error_vs_online": 0.049566463542083265,
+          "ci_covers_online_ctr": false
+        }
+      ]
+    }
+  ],
+  "reward_model_folds": {},
+  "bts_prior_vs_logged_pscore_correlation": 0.42430254422864244,
+  "notes": [
+    "DM confidence intervals reflect only sampling over contexts, not reward-model error, so DM coverage is not a meaningful check.",
+    "Results on the 10k-row sample are a pipeline check, not evidence: each arm has about 40 clicks.",
+    "A/B, IPS and SNIPS use every row; DM and DR use a uniform random subsample (dm_dr_rows_per_arm) because they predict every item for every row."
+  ],
+  "saved_model": null,
+  "runtime_seconds": 17.0
+}

@@ -277,7 +277,9 @@ def two_proportion_ztest(
     pooled = (successes_control + successes_treatment) / (n_control + n_treatment)
     se_pooled = math.sqrt(pooled * (1 - pooled) * (1 / n_control + 1 / n_treatment))
     z = diff / se_pooled if se_pooled > 0 else 0.0
-    p_value = 2 * (1 - _normal_cdf(abs(z)))
+    # erfc keeps precision in the far tail; 2 * (1 - cdf) rounds to exactly 0
+    # once |z| > ~8.3, which printed p=0 for the 13.7M-impression A/B test.
+    p_value = math.erfc(abs(z) / math.sqrt(2))
     se_unpooled = math.sqrt(p_c * (1 - p_c) / n_control + p_t * (1 - p_t) / n_treatment)
     z_crit = 1.959963984540054
     mde = (z_crit + 0.8416212335729143) * math.sqrt(

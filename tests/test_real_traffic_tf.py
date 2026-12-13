@@ -10,6 +10,7 @@ tf = pytest.importorskip("tensorflow")
 
 from causal.real_traffic.data import load_bandit_log  # noqa: E402
 from causal.real_traffic.reward_model import (  # noqa: E402
+    as_dataset,
     cross_fit,
     export_saved_model,
     feature_dict,
@@ -61,3 +62,46 @@ def test_saved_model_serves_raw_features_and_matches_keras(log, tmp_path):
     # unseen category strings map to the OOV bucket instead of failing
     tensors["user_feature_0"] = tf.constant(["never-seen"] * 5)
     assert np.all(np.isfinite(next(iter(serve(**tensors).values())).numpy()))
+
+
+def test_input_pipeline_is_native_tensorflow(log):
+    """String columns reach tf.data as tf.string tensors, labels as float32."""
+    rows = np.arange(10)
+    ds = as_dataset(
+        feature_dict(log, rows, log.item_id[rows], log.position[rows]),
+        log.click[rows].astype(np.float32),
+        batch_size=4,
+        shuffle_seed=1,
+    )
+    features_spec, label_spec = ds.element_spec
+    assert features_spec["user_feature_0"].dtype == tf.string
+    assert features_spec["item_id"].dtype == tf.int32
+    assert label_spec.dtype == tf.float32
+    assert sum(1 for _ in ds) == 3
+
+
+def test_training_does_not_hang_when_pandas_is_loaded(tmp_path):
+    """Regression test for the macOS hang (pyarrow imported before TensorFlow).
+
+    Runs in a fresh interpreter, where import order is real, and fails after
+    two minutes instead of hanging the test run forever.
+    """
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    src = Path(__file__).resolve().parents[1] / "src"
+    code = (
+        f"import sys; sys.path.insert(0, {str(src)!r})\n"
+        "import causal.real_traffic.data  # imports pandas, after the package loads TF\n"
+        "import numpy as np, tensorflow as tf\n"
+        "m = tf.keras.Sequential([tf.keras.Input((4,)), tf.keras.layers.Dense(1)])\n"
+        "m.compile('adam', 'mse')\n"
+        "m.fit(np.random.rand(2000, 4), np.random.rand(2000), verbose=0)\n"
+        "print('TRAINED')\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=120
+    )
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert "TRAINED" in result.stdout

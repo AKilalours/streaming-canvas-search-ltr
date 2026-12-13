@@ -122,6 +122,28 @@ def feature_dict(log: BanditLog, rows: np.ndarray, items: np.ndarray, slots: np.
     return feats
 
 
+def as_dataset(features: dict, labels: np.ndarray | None, batch_size: int, shuffle_seed=None):
+    """Build the input pipeline from native TensorFlow tensors.
+
+    String columns are converted to ``tf.string`` once, and shuffling and
+    batching happen inside tf.data, so no batch goes back through Python.
+    (This is not what fixed the macOS training hang; that was import order,
+    see ``_tf_first.py``.)
+    """
+    tf_ = _require_tf()
+    tensors = {
+        name: tf_.constant(col.astype(str)) if col.dtype == object else tf_.constant(col)
+        for name, col in features.items()
+    }
+    ds = tf_.data.Dataset.from_tensor_slices(
+        tensors if labels is None else (tensors, tf_.constant(labels, dtype=tf_.float32))
+    )
+    if shuffle_seed is not None:
+        n = int(next(iter(tensors.values())).shape[0])
+        ds = ds.shuffle(n, seed=shuffle_seed, reshuffle_each_iteration=True)
+    return ds.batch(batch_size).prefetch(tf_.data.AUTOTUNE)
+
+
 def fit_reward_model(
     log: BanditLog,
     epochs: int = 3,
@@ -134,37 +156,42 @@ def fit_reward_model(
     vocab = {name: sorted(set(log.user_cat[:, j])) for j, name in enumerate(USER_FEATURES)}
     model = build_reward_model(vocab, log.n_items, log.len_list, float(log.click.mean()))
     rows = np.arange(log.n_rounds)
-    model.fit(
+    data = as_dataset(
         feature_dict(log, rows, log.item_id, log.position),
         log.click.astype(np.float32),
-        epochs=epochs,
         batch_size=batch_size,
-        shuffle=True,
-        verbose=verbose,
+        shuffle_seed=seed,
     )
+    model.fit(data, epochs=epochs, verbose=verbose)
     return model
 
 
 def predict_logged(model, log: BanditLog, batch_size: int = 65536) -> np.ndarray:
     rows = np.arange(log.n_rounds)
-    pred = model.predict(
-        feature_dict(log, rows, log.item_id, log.position), batch_size=batch_size, verbose=0
-    )
+    data = as_dataset(feature_dict(log, rows, log.item_id, log.position), None, batch_size)
+    pred = model.predict(data, verbose=0)
     return np.asarray(pred, dtype=np.float64).reshape(-1)
 
 
 def predict_all_items(
-    model, log: BanditLog, row_chunk: int = 20_000, batch_size: int = 65536
+    model,
+    log: BanditLog,
+    row_chunk: int = 20_000,
+    batch_size: int = 65536,
+    progress=None,
 ) -> np.ndarray:
     """(n, n_items): predicted CTR of every item if shown in the logged slot."""
     n, m = log.n_rounds, log.n_items
     out = np.empty((n, m), dtype=np.float64)
     for start in range(0, n, row_chunk):
+        if progress is not None:
+            progress(f"    scoring rows {start:,}-{min(start + row_chunk, n):,} of {n:,}")
         rows = np.arange(start, min(start + row_chunk, n))
         r = np.repeat(rows, m)
         items = np.tile(np.arange(m), len(rows))
         slots = log.position[r]
-        pred = model.predict(feature_dict(log, r, items, slots), batch_size=batch_size, verbose=0)
+        data = as_dataset(feature_dict(log, r, items, slots), None, batch_size)
+        pred = model.predict(data, verbose=0)
         out[rows] = np.asarray(pred, dtype=np.float64).reshape(len(rows), m)
     return out
 
@@ -193,6 +220,7 @@ def cross_fit(
     n_folds: int = 2,
     epochs: int = 3,
     seed: int = 7,
+    progress=None,
 ) -> tuple[np.ndarray, np.ndarray, list[FoldMetrics], object]:
     """Out-of-fold q predictions. Returns (q_all, q_logged, fold metrics, last model)."""
     rng = np.random.default_rng(seed)
@@ -205,8 +233,10 @@ def cross_fit(
         train_idx = np.flatnonzero(fold_of != k)
         eval_idx = np.flatnonzero(fold_of == k)
         train, held = log.subset(train_idx), log.subset(eval_idx)
+        if progress is not None:
+            progress(f"  fold {k + 1}/{n_folds}: training on {train.n_rounds:,} rows")
         model = fit_reward_model(train, epochs=epochs, seed=seed + k)
-        q_all[eval_idx] = predict_all_items(model, held)
+        q_all[eval_idx] = predict_all_items(model, held, progress=progress)
         q_logged[eval_idx] = q_all[eval_idx, held.item_id]
         y = held.click
         base = np.full_like(y, train.click.mean())

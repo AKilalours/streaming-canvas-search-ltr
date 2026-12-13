@@ -47,6 +47,13 @@ from causal.real_traffic.policies import (  # noqa: E402
     uniform_random_action_dist,
 )
 
+_T0 = time.time()
+
+
+def log(msg: str) -> None:
+    """Timestamped progress line on stderr, so a long run shows which stage it is in."""
+    print(f"[{time.time() - _T0:7.1f}s] {msg}", file=sys.stderr, flush=True)
+
 
 def _direction(name, log, target_dist, truth, dr=None):
     """IPS/SNIPS on every row of ``log``; DM/DR on ``dr = (sample_log, q_all, q_logged)``."""
@@ -88,12 +95,15 @@ def main() -> None:
 
     t0 = time.time()
     # Light columns only: enough for the A/B test, IPS and SNIPS on every row.
+    log("loading Random arm (light columns)")
     random_log = load_bandit_log(
         args.data_root, "random", args.campaign, args.max_rows, with_features=False
     )
+    log(f"  {random_log.n_rounds:,} rows; loading BTS arm (light columns)")
     bts_log = load_bandit_log(
         args.data_root, "bts", args.campaign, args.max_rows, with_features=False
     )
+    log(f"  {bts_log.n_rounds:,} rows; running the online A/B test")
     n_items, len_list = random_log.n_items, random_log.len_list
 
     # 1. Online A/B on the two real arms.
@@ -106,6 +116,7 @@ def main() -> None:
     )
 
     # 2. Target policies.
+    log(f"simulating the BTS policy ({args.n_sim:,} draws)")
     alpha, beta = load_zozotown_bts_prior(args.campaign)
     pi_bts = bernoulli_ts_action_dist(alpha, beta, len_list=len_list, n_sim=args.n_sim)
     pi_random = uniform_random_action_dist(n_items, len_list)
@@ -133,6 +144,7 @@ def main() -> None:
         from causal.real_traffic.reward_model import cross_fit, export_saved_model
 
         def dr_inputs(policy, n_full):
+            log(f"TensorFlow: loading a {min(n_full, args.dr_rows):,}-row sample of the {policy} arm")
             sample = None if args.max_rows or n_full <= args.dr_rows else args.dr_rows
             sub = load_bandit_log(
                 args.data_root,
@@ -143,7 +155,7 @@ def main() -> None:
                 sample_rows=sample,
                 seed=11,
             )
-            q_all, q_logged, folds, fitted = cross_fit(sub, epochs=args.epochs)
+            q_all, q_logged, folds, fitted = cross_fit(sub, epochs=args.epochs, progress=log)
             return (sub, q_all, q_logged), folds, fitted
 
         dr_random, m_r, model = dr_inputs("random", random_log.n_rounds)
@@ -154,7 +166,10 @@ def main() -> None:
         }
         dr_rows = {"random": dr_random[0].n_rounds, "bts": dr_bts[0].n_rounds}
         if args.export_model:
+            log(f"exporting SavedModel to {args.export_model}")
             export_saved_model(model, args.export_model)
+    else:
+        log("skipping TensorFlow DM/DR (--no-tf)")
 
     report = {
         "dataset": "Open Bandit Dataset (ZOZOTOWN), real online A/B test logs",
@@ -200,6 +215,7 @@ def main() -> None:
         "saved_model": args.export_model if (model is not None and args.export_model) else None,
         "runtime_seconds": round(time.time() - t0, 1),
     }
+    log("computing IPS / SNIPS / DM / DR and writing the report")
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2, default=float))
