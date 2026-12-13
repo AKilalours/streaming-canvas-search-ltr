@@ -57,7 +57,7 @@ bash scripts/real_traffic/serve_tf_model.sh
 
 ## Results
 
-### Free sample (pipeline check only, not evidence)
+### Free sample (pipeline check only)
 
 Each arm has about 40 clicks, so every interval is wide. [`reports/real_traffic/sample_run.json`](../../reports/real_traffic/sample_run.json)
 
@@ -75,9 +75,45 @@ Each arm has about 40 clicks, so every interval is wide. [`reports/real_traffic/
 
 The reward model shows no signal at this size (held-out AUC about 0.50 to 0.57), which is expected with 20 clicks per fold.
 
-### Full dataset
+### Full dataset (headline)
 
-Not run yet. Fill in from `reports/real_traffic/full_run.json` after step 2.
+13.7M real impressions. [`full_run.json`](../../reports/real_traffic/full_run.json) · [`full_run_no_tf.json`](../../reports/real_traffic/full_run_no_tf.json)
+
+**Online A/B**
+
+| | Random | Thompson Sampling |
+|---|---|---|
+| Impressions | 1,374,327 | 12,357,200 |
+| Clicks | 4,768 | 61,208 |
+| CTR | 0.347% | **0.495%** |
+| Lift | | **+42.8%** (95% CI +0.138 to +0.159 pts), p < 0.001 |
+
+**Offline estimate vs observed online CTR**
+
+| Estimate TS from Random logs (truth 0.495%) | Estimate | 95% CI | Error | Covers truth |
+|---|---|---|---|---|
+| IPS | 0.504% | 0.480 to 0.527 | **1.7%** | yes |
+| SNIPS | 0.503% | 0.479 to 0.527 | 1.6% | yes |
+| DM (Keras model only) | 0.328% | n/a | 33.7% | no |
+| DR (Keras + IPS correction) | 0.485% | 0.399 to 0.571 | **2.0%** | yes |
+
+| Same, target = published pre-launch prior | Estimate | Error | Covers truth |
+|---|---|---|---|
+| IPS / SNIPS | 0.469% | 5.3% | yes |
+| DR | 0.416% | 16.0% | yes |
+
+| Reverse: estimate Random from TS logs (truth 0.347%) | Estimate | Error | Covers truth | ESS |
+|---|---|---|---|---|
+| IPS | 0.343% | 1.0% | yes | 19,910 |
+| SNIPS | 0.330% | 5.0% | **no** | 19,910 |
+| DR | 0.136% | 60.8% | no | **47** |
+
+**Reading it**
+
+* Offline IPS predicted the online CTR within 1.7% using only the other arm's logs.
+* The Keras click model is weak (held-out AUC 0.50 to 0.56; log loss barely below a constant). Alone it misses by 34%; the DR correction brings it to 2%. That is DR doing its job, not a good model.
+* DR runs on a 100k-row sample per arm, so its intervals are wider than IPS on all rows.
+* Reverse direction: TS rarely shows most items, so some weights reach 12,500 and the DR sample's effective sample size drops to 47. Treat that estimate as unreliable; the ESS check is what flags it.
 
 ## Limits
 
